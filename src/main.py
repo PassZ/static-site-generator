@@ -1,5 +1,6 @@
 import os
 import shutil
+import sys
 from textnode import TextType, TextNode, markdown_to_html_node, extract_title
 
 
@@ -56,7 +57,7 @@ def copy_recursive(source_path, dest_path):
             copy_recursive(source_item_path, dest_item_path)
 
 
-def generate_page(from_path, template_path, dest_path):
+def generate_page(from_path, template_path, dest_path, basepath="/"):
     """
     Generate an HTML page from a markdown file using a template.
     
@@ -64,6 +65,7 @@ def generate_page(from_path, template_path, dest_path):
         from_path: Path to the markdown file
         template_path: Path to the HTML template file
         dest_path: Path where the generated HTML file should be saved
+        basepath: Base path for the site (default: "/")
     """
     print(f"Generating page from {from_path} to {dest_path} using {template_path}")
     
@@ -86,6 +88,10 @@ def generate_page(from_path, template_path, dest_path):
     final_html = template_content.replace("{{ Title }}", title)
     final_html = final_html.replace("{{ Content }}", html_content)
     
+    # Replace href="/ and src="/ with basepath
+    final_html = final_html.replace('href="/', f'href="{basepath}')
+    final_html = final_html.replace('src="/', f'src="{basepath}')
+    
     # Create destination directory if it doesn't exist
     dest_dir = os.path.dirname(dest_path)
     if dest_dir and not os.path.exists(dest_dir):
@@ -96,7 +102,7 @@ def generate_page(from_path, template_path, dest_path):
         f.write(final_html)
 
 
-def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
+def generate_pages_recursive(dir_path_content, template_path, dest_dir_path, basepath="/"):
     """
     Recursively crawl the content directory and generate HTML pages for all markdown files.
     
@@ -104,6 +110,7 @@ def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
         dir_path_content: Path to the content directory
         template_path: Path to the HTML template file
         dest_dir_path: Path to the destination directory (public)
+        basepath: Base path for the site (default: "/")
     """
     # Check if content directory exists
     if not os.path.exists(dir_path_content):
@@ -126,34 +133,41 @@ def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
                 dest_path = os.path.join(dest_dir_path, dest_relative_path)
                 
                 # Generate the page
-                generate_page(content_item_path, template_path, dest_path)
+                generate_page(content_item_path, template_path, dest_path, basepath)
         
         elif os.path.isdir(content_item_path):
             # Recursively process subdirectories
-            generate_pages_recursive(content_item_path, template_path, dest_dir_path)
+            generate_pages_recursive(content_item_path, template_path, dest_dir_path, basepath)
 
 
 def main():
     print("Starting static site generation...")
     
+    # Get basepath from CLI arguments, default to "/"
+    basepath = "/"
+    if len(sys.argv) > 1:
+        basepath = sys.argv[1]
+    
+    print(f"Using basepath: {basepath}")
+    
     # Define paths
     static_dir = "static"
-    public_dir = "public"
+    public_dir = "docs"
     content_dir = "content"
     template_path = "template.html"
     
-    # Delete anything in the public directory
+    # Delete anything in the docs directory
     if os.path.exists(public_dir):
         print(f"Deleting existing {public_dir} directory...")
         shutil.rmtree(public_dir)
     
-    # Copy all static files from static to public
+    # Copy all static files from static to docs
     print("Copying static files...")
     copy_static_files(static_dir, public_dir)
     
     # Generate pages for all markdown files in content directory
     print("Generating HTML pages...")
-    generate_pages_recursive(content_dir, template_path, public_dir)
+    generate_pages_recursive(content_dir, template_path, public_dir, basepath)
     
     print("Static site generation completed!")
     print(f"Site generated in {public_dir} directory")
